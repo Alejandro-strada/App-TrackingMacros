@@ -1,0 +1,8 @@
+# Architecture decisions
+
+1. **Static PWA.** IndexedDB via Dexie stores meals. The browser owns model and app caches. Public HTTPS static assets provide the model/runtime on first use. A secure origin is needed for full browser functionality.
+2. **256M SmolVLM.** Pin the Hub revision and use q4 vision/decoder plus q8 embeddings. Probe Chrome on GPU and CPU. Worker backend negotiation uses actual adapter availability and runtime success. See [model comparison](docs/AI_MODELS.md).
+3. **Human-confirmed weights.** The model returns untrusted names. Catalog matches remain suggestions, with preparation variants visible. The editor requires weights. Single-image portion estimation was omitted because there is no calibrated mass model in this build.
+4. **Bundled USDA catalog.** Include SR Legacy records with all four nutrient values and a curated Mexican Spanish index. Retain full source names and FDC IDs. Meals store the selected nutrient snapshot for historical stability.
+5. **Hosting limit.** Resolve ONNX Runtime's external-WASM export condition. The default asyncify WASM file exceeds Pages' 25 MiB asset limit. The browser downloads the static WASM binary from the runtime CDN. The small matching ONNX JavaScript factories ship with the app, allowing Workbox to serve them offline. Keep the direct ONNX Runtime Web dependency aligned with Transformers.js.
+6. **Build audit.** Pin Workbox Build's transitive Glob to 15.0.9 because the locked earlier release was flagged by npm audit. Verified Workbox generation with its globSync call. Revisit the override when Workbox updates its dependency.

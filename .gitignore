@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.vite/
+coverage/
+*.local
+.env
+.env.*
+.DS_Store
+*.tsbuildinfo
+
+.data-cache/
+graphify-out/
+playwright-report/
+test-results/

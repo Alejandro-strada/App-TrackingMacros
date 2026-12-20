@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>MacroLens browser model probe</title>
+<input type="file" accept="image/*" aria-label="Photo">
+<button type="button">Run probe</button>
+<pre aria-live="polite">Ready</pre>
+<script type="module">
+import { loadVision, suggestFoods } from '/src/ai/models/foodVision.ts'
+const status = document.querySelector('pre')
+document.querySelector('button').onclick = async () => {
+  try {
+    const start = performance.now()
+    const params = new URLSearchParams(location.search)
+    const adapter = await navigator.gpu?.requestAdapter()
+    const device = params.get('device') || (adapter ? 'webgpu' : 'wasm')
+    status.textContent = 'Loading ' + device
+    const vision = await loadVision(device, event => {
+      if (event.status === 'progress') status.textContent = event.file + ' ' + Math.floor(event.progress) + '%'
+    })
+    const photo = document.querySelector('input').files[0]
+    if (!photo) throw Error('Choose a photo')
+    const bitmap = await createImageBitmap(photo, { resizeWidth: 512 })
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    canvas.getContext('2d').drawImage(bitmap, 0, 0)
+    bitmap.close()
+    const normalized = await canvas.convertToBlob({ type: 'image/jpeg' })
+    const loaded = performance.now()
+    const raw = await suggestFoods(vision, normalized)
+    status.textContent = 'RESULT ' + JSON.stringify({ device, loadMs: Math.round(loaded - start), inferenceMs: Math.round(performance.now() - loaded), raw, adapter: adapter?.info?.description, browser: navigator.userAgent })
+    await vision.model.dispose()
+  } catch (error) {
+    status.textContent = 'ERROR ' + String(error?.stack ?? error)
+  }
+}
+</script>
