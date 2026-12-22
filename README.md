@@ -1,6 +1,6 @@
 # MacroLens AI
 
-A local-first nutrition diary. Review food names suggested from a photo, enter portion weights, and track energy and macros using USDA FoodData Central records. The interface opens in Spanish.
+A local-first nutrition diary. Review food names suggested from a photo, enter portion weights, and track energy and macros using USDA FoodData Central records. The interface opens in Spanish. Quick picks and recent foods support manual entry. To log a packaged product, scan an EAN/UPC, upload its image, or enter the code. Confirm the Open Food Facts lookup, compare with the label, and enter grams. A new product lookup requires connectivity.
 
 ## Open the app
 

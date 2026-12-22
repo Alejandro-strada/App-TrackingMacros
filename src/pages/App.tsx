@@ -66,6 +66,7 @@ function Shell({ theme, onTheme, onLanguage }: {
   const { t } = useLanguage()
   const [route, setRoute] = useState<Route>(initialRoute)
   const [date, setDate] = useState(dateKey)
+  const [startBarcode, setStartBarcode] = useState(false)
   const [meal, setMeal] = useState<Meal>()
   const [back, setBack] = useState<Page>('dashboard')
   const [notice, setNotice] = useState(false)
@@ -94,7 +95,8 @@ function Shell({ theme, onTheme, onLanguage }: {
     setNotice(false)
     window.scrollTo({ top: 0 })
   }
-  function edit(edited?: Meal) {
+  function edit(edited?: Meal, barcode = false) {
+    setStartBarcode(barcode)
     setMeal(edited)
     setBack(route === 'history' ? 'history' : 'dashboard')
     navigate('manual')
@@ -134,11 +136,11 @@ function Shell({ theme, onTheme, onLanguage }: {
       <PageGuard key={route} message={t('storageError')}>
         <Suspense fallback={<p className="route-loading" role="status">{t('loading')}</p>}>
           <RouteFocus pendingRef={focusPending}/>
-          {route === 'dashboard' && <Dashboard date={date} onDate={setDate} onScan={() => navigate('scanner')} onNew={() => edit()} onEdit={edit}/>}
+          {route === 'dashboard' && <Dashboard date={date} onDate={setDate} onScan={() => navigate('scanner')} onBarcode={() => edit(undefined, true)} onNew={() => edit()} onEdit={edit}/>}
           {route === 'history' && <History date={date} onDate={setDate} onEdit={edit}/>}
           {route === 'settings' && <Settings theme={theme} onTheme={onTheme} onLanguage={onLanguage} {...install}/>}
           {(route === 'manual' || route === 'scanner') && <EditorPage key={route + (route === 'manual' ? meal?.id ?? '' : '')}
-            mode={route} date={date} meal={route === 'manual' ? meal : undefined} onSave={save} onBack={() => navigate(back)}/>}
+            mode={route} startBarcode={route === 'manual' && startBarcode} date={date} meal={route === 'manual' ? meal : undefined} onSave={save} onBack={() => navigate(back)}/>}
         </Suspense>
       </PageGuard>
     </main>

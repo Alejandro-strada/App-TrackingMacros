@@ -3,6 +3,7 @@ export type Nutrient = typeof nutrientKeys[number]
 export type Macros = Record<Nutrient, number>
 export type Food = {
   id: number
+  barcode?: string
   en: string
   es: string | null
   aliases: string[]

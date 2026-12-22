@@ -22,3 +22,8 @@ Official documentation, primary papers, and asset records consulted 2026-12-19.
 - Dashboard scanner artwork `public/images/scan-bowl.webp` was generated with OpenAI ImageGen and encoded as WebP.
 - In-app example `public/images/rice-and-beans.webp`: [Limón - Rice and Beans, AndSalx95](https://commons.wikimedia.org/wiki/File:Lim%C3%B3n_-_Rice_and_Beans.jpg), CC0. Resized and encoded as WebP.
 - DM Sans Variable is self-hosted from the locked Fontsource package under the SIL Open Font License.
+
+## Barcode lookup
+
+- [Open Food Facts](https://world.openfoodfacts.org/) provides product data under the [Open Database License](https://world.openfoodfacts.org/data). Each product links to its source. The app stores the barcode separately from USDA IDs.
+- ZXing decodes EAN and UPC locally. The test fixture is a synthetic EAN-13 generated with bwip-js.

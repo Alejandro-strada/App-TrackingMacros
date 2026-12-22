@@ -1,3 +1,4 @@
+import { validCode } from '../features/barcode/product'
 import { db } from '../database/diary'
 import { datasetVersion, sumNutrition, validGrams } from '../features/nutrition/nutrition'
 import { mealKinds, nutrientKeys, type Meal } from '../types/nutrition'
@@ -18,11 +19,11 @@ export function mealsToCsv(meals: Meal[]) {
     const safe = typeof value === 'string' && /^[\s]*[=+@-]/.test(text) ? "'" + text : text
     return '"' + safe.replaceAll('"', '""') + '"'
   }
-  const header = ['meal_id', 'date', 'meal', 'fdc_id', 'food_en', 'food_es', 'grams', ...nutrientKeys, 'dataset']
+  const header = ['meal_id', 'date', 'meal', 'fdc_id', 'food_en', 'food_es', 'grams', ...nutrientKeys, 'dataset', 'barcode']
   const rows = meals.flatMap(meal => meal.items.map(item => {
     const macros = sumNutrition([item])
-    return [meal.id, meal.date, meal.kind, item.food.id, item.food.en, item.food.es,
-      item.grams, ...nutrientKeys.map(key => Number(macros[key].toFixed(4))), datasetVersion]
+    return [meal.id, meal.date, meal.kind, item.food.barcode ? '' : item.food.id, item.food.en, item.food.es,
+      item.grams, ...nutrientKeys.map(key => Number(macros[key].toFixed(4))), item.food.barcode ? 'Open Food Facts' : datasetVersion, item.food.barcode ?? '']
   }))
   return [header, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
 }
@@ -53,6 +54,8 @@ function validMeal(meal: unknown): meal is Meal {
       || !Array.isArray(food.aliases) || food.aliases.length > 30
       || !food.aliases.every(alias => typeof alias === 'string' && alias.length <= 100)
       || !['raw', 'cooked', 'ready', 'unspecified'].some(state => state === food.state)) return false
+    if (food.barcode !== undefined && (typeof food.barcode !== 'string' || !validCode(food.barcode)
+      || food.id !== 1e14 + Number(food.barcode))) return false
     const values = food.per100
     return record(values) && nutrientKeys.every(key => typeof values[key] === 'number' &&
       Number.isFinite(values[key]) && values[key] >= 0 && values[key] <= (key === 'kcal' ? 1000 : 100))
@@ -67,8 +70,8 @@ export function parseBackup(text: string) {
   if (ids.size !== payload.meals.length) throw new Error('Duplicate meal ID')
   return payload.meals.map(({ id, date, kind, updatedAt, items }): Meal => ({
     id, date, kind, updatedAt,
-    items: items.map(({ grams, food: { id: fdcId, en, es, state, per100, aliases } }) => ({
-      grams, food: { id: fdcId, en, es, state, aliases, per100: {
+    items: items.map(({ grams, food: { id: fdcId, barcode, en, es, state, per100, aliases } }) => ({
+      grams, food: { id: fdcId, barcode, en, es, state, aliases, per100: {
         kcal: per100.kcal, protein: per100.protein, carbs: per100.carbs, fat: per100.fat,
       } },
     })),

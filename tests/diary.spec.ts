@@ -253,3 +253,58 @@ test('aligns calendar dates with weekdays and keeps keyboard focus visible', asy
   const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
   expect(audit.violations.map(v => v.id)).toEqual([])
 })
+
+test.describe('product lookup', () => {
+  // A controlling service worker can bypass Playwright interception in WebKit.
+  test.use({ serviceWorkers: 'block' })
+
+  test('decodes an EAN photo, confirms product lookup and reuses the meal offline', async ({ page, context }) => {
+    let requests = 0
+    await page.route('https://world.openfoodfacts.org/api/**', route => {
+      requests++
+      expect(route.request().url()).toContain('/3017620422003.json')
+      expect(route.request().method()).toBe('GET')
+      return route.fulfill({ json: { status: 1, code: '3017620422003', product: {
+        product_name: 'Nutella', nutriments: { 'energy-kcal_100g': 539, proteins_100g: 6.3, fat_100g: 30.9, carbohydrates_100g: 57.5 },
+      } } })
+    })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Escanear código de barras' }).click()
+    const dialog = page.getByRole('dialog')
+    const find = dialog.getByRole('button', { name: 'Buscar producto' })
+    await dialog.getByRole('textbox').fill('3017620422004')
+    await expect(find).toBeDisabled()
+    await dialog.getByLabel('Elegir foto del código').setInputFiles('tests/fixtures/ean13.png')
+    await expect(dialog.getByRole('textbox')).toHaveValue('3017620422003')
+    expect(requests).toBe(0)
+    await find.click()
+    await expect(dialog.getByText('Nutella')).toBeVisible()
+    expect(requests).toBe(1)
+    const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+    expect(audit.violations.map(v => v.id)).toEqual([])
+    await dialog.getByText('Agregar a la comida').click()
+    await page.getByRole('spinbutton').fill('20')
+    await page.getByText('Guardar comida').click()
+    await expect(page.locator('.daily-values strong')).toHaveText('108')
+    await context.setOffline(true)
+    await page.getByText('Registrar manualmente').first().click()
+    await page.getByText('Recientes').click()
+    await page.getByRole('button', { name: /Nutella/ }).click()
+    await expect(page.getByRole('link', { name: 'Open Food Facts' })).toHaveAttribute('href', /3017620422003$/)
+    await page.getByRole('spinbutton').fill('10')
+    await page.getByText('Guardar comida').click()
+    await expect(page.locator('.daily-values strong')).toHaveText('162')
+  })
+})
+
+test('quick food grid supports keyboard and explicit portions', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Registrar manualmente').first().click()
+  await expect(page.locator('.quick-grid button')).toHaveCount(12)
+  await page.getByRole('button', { name: /Plátano/ }).press('Enter')
+  await expect(page.getByRole('spinbutton')).toBeFocused()
+  await expect(page.getByText('Guardar comida')).toBeDisabled()
+  await page.getByRole('spinbutton').fill('120')
+  await page.getByText('Guardar comida').click()
+  await expect(page.locator('.daily-values strong')).toHaveText('107')
+})

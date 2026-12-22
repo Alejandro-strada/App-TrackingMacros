@@ -1,5 +1,7 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ExternalLink, Plus, Search, Trash2 } from 'lucide-react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { BarcodeDialog } from '../barcode/BarcodeDialog'
+import { QuickFoods } from './QuickFoods'
+import { Barcode, ExternalLink, Plus, Search, Trash2 } from 'lucide-react'
 import { saveMeal } from '../../database/diary'
 import { MacroValues } from '../../components/MacroValues'
 import { useCatalog } from '../../hooks/useCatalog'
@@ -11,13 +13,15 @@ import { mealKinds, type Food, type Meal, type MealKind } from '../../types/nutr
 import { foodName, foodSource, maxGrams, sumNutrition, validGrams } from './nutrition'
 
 type DraftItem = { id: string; food: Food; grams: string; label?: string; options?: Food[] }
-export function MealEditor({ date, meal, scanner, onSave }: {
-  date: string; meal?: Meal; scanner: boolean; onSave: (date: string) => void
+export function MealEditor({ date, meal, scanner, startBarcode, onSave }: {
+  date: string; meal?: Meal; scanner: boolean; startBarcode: boolean; onSave: (date: string) => void
 }) {
   const { t, language } = useLanguage()
   const { state: catalog, retry } = useCatalog()
   const [kind, setKind] = useState<MealKind>(meal?.kind ?? 'lunch')
   const [when, setWhen] = useState(meal?.date ?? date)
+  const [barcode, setBarcode] = useState(startBarcode)
+  const searchInput = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const search = useDeferredValue(query)
   const [items, setItems] = useState<DraftItem[]>(() => meal?.items.map(item => ({
@@ -45,6 +49,23 @@ export function MealEditor({ date, meal, scanner, onSave }: {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
+
+  const newPortion = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!newPortion.current) return
+    const input = document.getElementById('portion-' + newPortion.current)
+    newPortion.current = null
+    input?.focus({ preventScroll: true })
+    input?.scrollIntoView({ block: 'center' })
+  }, [items])
+
+  function addFood(food: Food) {
+    if (!canAdd) return
+    const item = { id: crypto.randomUUID(), food, grams: '' }
+    newPortion.current = item.id
+    setBarcode(false)
+    setItems(current => [...current, item])
+  }
 
   function receiveScan(result?: Extract<ScanEvent, { status: 'result' }>, blob?: Blob) {
     const next: DraftItem[] = []
@@ -95,29 +116,32 @@ export function MealEditor({ date, meal, scanner, onSave }: {
   const catalogPanel = (
     <section className="panel panel-pad catalog-panel" aria-labelledby="search-title">
       {!scan && mealFields}
+      <button type="button" className="barcode-action" disabled={!canAdd} onClick={() => setBarcode(true)}>
+        <Barcode size={23}/>{t('barcode')}
+      </button>
       <h2 id="search-title">{t('search')}</h2>
-      <label className="search-field"><Search size={18} /><input name="food" type="search" onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} aria-label={t('search')} placeholder={t('searchHint')} value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <label className="search-field"><Search size={18} /><input ref={searchInput} name="food" type="search" onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} aria-label={t('search')} placeholder={t('searchHint')} value={query} onChange={event => setQuery(event.target.value)} /></label>
       {catalog.status === 'loading' && <p role="status">{t('loading')}</p>}
       {catalog.status === 'error' && <p role="alert" className="error">{t('catalogError')} <button type="button" className="link-button" onClick={retry}>{t('retry')}</button></p>}
       {catalog.status === 'ready' && <>
-        {!search && <p className="list-label">{t('popular')}</p>}
+        {!search && !scanner && <QuickFoods foods={catalog.entries} onAdd={addFood} disabled={!canAdd}/>}
+        {!search && scanner && <p className="list-label">{t('popular')}</p>}
         {!results.length && <p role="status">{t('noFoods')}</p>}
-        <ul className="food-search-results">
+        {(search || scanner) && <ul className="food-search-results">
           {results.map(food => <li key={food.id}>
-            <button type="button" className="food-option" disabled={!canAdd} onClick={() => {
-              const item = { id: crypto.randomUUID(), food, grams: '' }
-              setItems(current => [...current, item])
-            }}>
+            <button type="button" className="food-option" disabled={!canAdd} onClick={() => addFood(food)}>
               <span><strong>{foodName(food, language)}</strong><small>{t(food.state)} · {food.per100.kcal} kcal / 100 g</small></span>
               <Plus size={19} aria-label={t('add')}/>
             </button>
           </li>)}
-        </ul>
+        </ul>}
       </>}
     </section>
   )
 
-  return <form autoComplete="off" data-dirty={dirty} className="editor-layout" onSubmit={event => { void submit(event) }}>
+  return <>
+    {barcode && <BarcodeDialog onAdd={addFood} onClose={() => setBarcode(false)}/>}
+    <form autoComplete="off" data-dirty={dirty} className="editor-layout" onSubmit={event => { void submit(event) }}>
     {scanner && <Scanner ready={catalog.status === 'ready'} onResult={receiveScan}/>}
     {!scan && catalogPanel}
     <section className={'panel panel-pad ingredients-panel' + (scan ? ' scan-results' : '')} data-backend={scan?.backend}>
@@ -143,10 +167,10 @@ export function MealEditor({ date, meal, scanner, onSave }: {
                   </button>)}
                 </div>
               </> : <strong>{name}</strong>}
-              <a href={foodSource(item.food)} target="_blank" rel="noreferrer">{t('source')} <ExternalLink size={12}/></a>
+              <a href={foodSource(item.food)} target="_blank" rel="noreferrer">{item.food.barcode ? 'Open Food Facts' : t('source')} <ExternalLink size={12}/></a>
               {validGrams(Number(item.grams)) && <MacroValues values={sumNutrition([{ food: item.food, grams: Number(item.grams) }])} />}
             </div>
-            <label>{t('grams')}<input name={'grams-' + item.id} aria-invalid={invalid}
+            <label>{t('grams')}<input id={'portion-' + item.id} name={'grams-' + item.id} aria-invalid={invalid}
               aria-describedby={invalid ? item.id : undefined} type="number" inputMode="decimal" aria-label={name + ' · ' + t('grams')} value={item.grams}
               min="0.01" max={maxGrams} step="any" placeholder="g" required
               onChange={event => {
@@ -161,11 +185,16 @@ export function MealEditor({ date, meal, scanner, onSave }: {
         })}
       </ul>
       {items.length > 0 && !valid && <p className="muted">{t('gramHelp')}</p>}
+      {items.length > 0 && <button type="button" className="link-button" disabled={!canAdd} onClick={() => {
+        setQuery('')
+        searchInput.current?.focus()
+        searchInput.current?.scrollIntoView({ block: 'center' })
+      }}><Plus size={16}/>{t('moreFood')}</button>}
       {scan && mealFields}
       <div className="editor-total">
         <h3>{t('totals')}</h3>
         <MacroValues values={sumNutrition(selectedItems)} />
-        <p>{t('estimate')}</p>
+        <p>{t(items.some(item => item.food.barcode) ? 'checkLabel' : 'estimate')}</p>
       </div>
       {failed && <p className="error" role="alert">{t('genericError')}</p>}
       {photo && <label className="save-photo">
@@ -175,5 +204,6 @@ export function MealEditor({ date, meal, scanner, onSave }: {
       <button type="submit" className="button primary full" disabled={!valid || !when || busy}>{t(busy ? 'saving' : 'save')}</button>
     </section>
     {scan && catalogPanel}
-  </form>
+    </form>
+  </>
 }

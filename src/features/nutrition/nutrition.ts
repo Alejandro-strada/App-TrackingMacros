@@ -21,5 +21,6 @@ export function foodName(food: Food, language: 'es' | 'en') {
 }
 
 export function foodSource(food: Food) {
+  if (food.barcode) return 'https://world.openfoodfacts.org/product/' + food.barcode
   return 'https://fdc.nal.usda.gov/food-details/' + food.id + '/nutrients'
 }

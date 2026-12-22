@@ -336,3 +336,40 @@ img.meal-icon { object-fit: cover; }
 
 .history-overview .calendar-days { grid-auto-flow: row; }
 @media (max-width: 559px) { .section-heading:has(.settings-actions) { align-items: flex-start; flex-direction: column; } }
+
+.scan-options { display: grid; grid-template-rows: 1fr auto; gap: 10px; min-width: 0; }
+.barcode-action { width: 100%; display: flex; gap: 12px; align-items: center; justify-content: center; padding: 12px 16px; min-height: 52px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-weight: 720; text-align: left; }
+.barcode-action svg:last-child:not(:first-child) { margin-left: auto; }
+.barcode-action:hover { color: var(--accent-hover); }
+.catalog-panel .barcode-action { margin-bottom: 20px; font-size: .94rem; }
+.quick-tabs { display: grid; grid-template-columns: 1fr 1fr; margin: 15px 0 12px; }
+.quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 98px), 1fr)); gap: 8px; }
+.quick-grid button { display: flex; flex-direction: column; gap: 5px; align-items: center; padding: 12px 5px 9px; border-radius: 12px; background: var(--canvas); border: 1px solid var(--line); }
+.quick-grid button:hover, .quick-grid button:focus-visible { background: var(--accent-soft); border-color: var(--accent); }
+.quick-grid strong { font-size: .84rem; line-height: 1.23; overflow-wrap: anywhere; }
+.quick-grid small, .quick-note { color: var(--muted); font-size: .78rem; }
+.quick-grid small { margin-top: auto; }
+.quick-grid svg { color: var(--accent); fill: var(--accent-soft); }
+.quick-grid button:nth-child(3n+1) svg { color: var(--carbs); fill: color-mix(in srgb, var(--carbs) 15%, transparent); }
+.quick-grid button:nth-child(3n+2) svg { color: var(--protein); }
+.quick-note { margin: 0 0 8px; text-align: right; }
+.barcode-dialog { margin: auto; width: min(460px, 94vw); padding: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: var(--radius); max-height: 90dvh; overscroll-behavior: contain; }
+.barcode-dialog::backdrop { background: rgb(4 24 16 / .63); }
+body:has(.barcode-dialog[open]) { overflow: hidden; }
+.barcode-dialog video { display: block; width: 100%; max-height: 35dvh; background: #101e15; border-radius: 10px; }
+.barcode-dialog form, .product-result { display: grid; gap: 12px; }
+.barcode-dialog p { font-size: .87rem; }
+.barcode-dialog form label { font-size: .9rem; font-weight: 650; }
+.barcode-dialog input[type=text] { display: block; margin-top: 6px; font-size: 1.12rem; width: 100%; letter-spacing: .07em; padding: 10px; border-radius: 8px; background: var(--canvas); border: 1px solid var(--muted); }
+.code-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 14px; }
+.code-actions .button { flex: 1 1 130px; padding-inline: 5px; }
+.product-result { overflow-wrap: anywhere; border-block: 1px solid var(--line); padding-block: 14px; }
+.product-result .macro-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 960px) {
+  .dashboard-top .nutrition-panel { display: flex; flex-direction: column; justify-content: space-between; }
+  .ingredients-panel:not(.scan-results) { position: sticky; top: 16px; }
+}
+@media (max-width: 539px) {
+  .quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .quick-grid strong { font-size: .8rem; }
+}

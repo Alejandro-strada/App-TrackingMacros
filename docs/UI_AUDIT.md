@@ -32,3 +32,11 @@
 Playwright MCP exercised navigation and photo preview at 320, 390, 768 and 1440 CSS pixels. Playwright Test used the desktop Chrome, Pixel 7 and iPhone 15 WebKit profiles. Automated accessibility checks use axe WCAG 2.0 and 2.1 A and AA tags. Physical camera capture and screen-reader operation require separate device testing.
 
 In a single local Chrome load with the service worker blocked, the empty dashboard had layout shifts of 0.0032 on desktop and 0 on Pixel 7 emulation. Largest contentful paint was 92 ms and 80 ms respectively. These are local observations, not field benchmarks.
+
+## Barcode and quick entry
+
+- src/features/dashboard/Dashboard.tsx:51 — Place barcode entry immediately below the photo action.
+- src/features/barcode/BarcodeDialog.tsx:100 — Use a labelled native modal, camera and file options, numeric entry, and explicit lookup consent.
+- src/features/nutrition/MealEditor.tsx:115 — Keep barcode entry in the editor so it can be combined with existing ingredients.
+- src/features/nutrition/QuickFoods.tsx:27 — Use keyboard-accessible food buttons, per-100-g values and recently logged products.
+- src/features/barcode/decode.ts:11 — Load the decoder only for camera and file input. Exercise a synthetic EAN-13 photo and a simulated camera stream.

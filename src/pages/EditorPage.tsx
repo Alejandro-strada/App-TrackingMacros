@@ -3,8 +3,8 @@ import { useLanguage } from '../hooks/language'
 import type { Meal } from '../types/nutrition'
 import { MealEditor } from '../features/nutrition/MealEditor'
 
-export default function EditorPage({ mode, date, meal, onSave, onBack }: {
-  mode: 'scanner' | 'manual'; date: string; meal?: Meal; onSave: (date: string) => void; onBack: () => void
+export default function EditorPage({ mode, startBarcode, date, meal, onSave, onBack }: {
+  mode: 'scanner' | 'manual'; startBarcode: boolean; date: string; meal?: Meal; onSave: (date: string) => void; onBack: () => void
 }) {
   const { t } = useLanguage()
   return <div className="page">
@@ -15,6 +15,6 @@ export default function EditorPage({ mode, date, meal, onSave, onBack }: {
         {mode === 'scanner' && <p>{t('scanDescription')}</p>}
       </div>
     </header>
-    <MealEditor date={date} meal={meal} scanner={mode === 'scanner'} onSave={onSave}/>
+    <MealEditor startBarcode={startBarcode} date={date} meal={meal} scanner={mode === 'scanner'} onSave={onSave}/>
   </div>
 }

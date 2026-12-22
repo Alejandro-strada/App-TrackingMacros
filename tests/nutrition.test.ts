@@ -63,3 +63,14 @@ it('keeps the final calendar month and week within four-digit years', () => {
   expect(daysBetween(...dateRange('9999-12-30', 'month'))).toHaveLength(31)
   expect(daysBetween(...dateRange('9999-12-30', 'week')).at(-1)).toBe('9999-12-31')
 })
+
+it('preserves barcode provenance and rejects incomplete product data', async () => {
+  const { productFood, validCode } = await import('../src/features/barcode/product')
+  expect(validCode('3017620422004')).toBe(false)
+  expect(productFood('3017620422003', { product_name: 'Incomplete', nutriments: {} })).toBeUndefined()
+  const food = productFood('3017620422003', { product_name: 'Spread',
+    nutriments: { 'energy-kcal_100g': 539, proteins_100g: 6.3, carbohydrates_100g: 57.5, fat_100g: 30.9 } })!
+  const meals = [{ ...meal, items: [{ food, grams: 20 }] }]
+  expect(parseBackup(JSON.stringify({ schema: 1, dataset: datasetVersion, meals }))).toEqual(meals)
+  expect(mealsToCsv(meals)).toContain('"Open Food Facts","3017620422003"')
+})
