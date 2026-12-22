@@ -30,7 +30,7 @@ export function mealsToCsv(meals: Meal[]) {
 export async function exportDiary(format: 'csv' | 'json') {
   const meals = await db.meals.orderBy('date').toArray()
   const payload = format === 'csv' ? '\ufeff' + mealsToCsv(meals) :
-    JSON.stringify({ schema: 1, dataset: datasetVersion, meals }, null, 2)
+    JSON.stringify({ schema: 1, dataset: datasetVersion, meals: meals.map(meal => ({ ...meal, photo: undefined })) }, null, 2)
   downloadFile(payload, 'macrolens-' + dateKey() + '.' + format, format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json')
 }
 
@@ -81,7 +81,8 @@ export async function restoreDiary(file: File) {
   return db.transaction('rw', db.meals, async () => {
     const previous = await db.meals.bulkGet(meals.map(meal => meal.id))
     const merged = meals.filter((meal, index) => !previous[index] || previous[index].updatedAt < meal.updatedAt)
-    await db.meals.bulkPut(merged)
+    const photos = new Map(previous.map(meal => [meal?.id, meal?.photo]))
+    await db.meals.bulkPut(merged.map(meal => ({ ...meal, photo: photos.get(meal.id) })))
     return merged.length
   })
 }

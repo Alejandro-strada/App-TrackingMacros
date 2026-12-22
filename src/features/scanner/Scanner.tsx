@@ -1,22 +1,19 @@
 import { Camera, ImagePlus, ScanLine, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ScanEvent, ScanRequest } from '../../ai/protocol'
-import { useCatalog } from '../../hooks/useCatalog'
 import { useLanguage } from '../../hooks/language'
-import { matchSuggestion } from '../../services/catalog'
-import type { Food } from '../../types/nutrition'
-import { foodName } from '../nutrition/nutrition'
 import { preparePhoto } from './photo'
 
 type Photo = { blob: Blob; url: string }
-export function Scanner({ onAdd }: { onAdd: (food: Food) => void }) {
-  const { t, language } = useLanguage()
-  const { state: catalog } = useCatalog()
+export function Scanner({ onResult, ready }: {
+  onResult: (result?: Extract<ScanEvent, { status: 'result' }>, photo?: Blob) => void
+  ready: boolean
+}) {
+  const { t } = useLanguage()
   const [photo, setPhoto] = useState<Photo>()
   const [event, setEvent] = useState<ScanEvent>()
   const [photoError, setPhotoError] = useState(false)
   const [preparing, setPreparing] = useState(false)
-  const [added, setAdded] = useState<number[]>([])
   const worker = useRef<Worker | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const sequence = useRef(0)
@@ -40,15 +37,15 @@ export function Scanner({ onAdd }: { onAdd: (food: Food) => void }) {
     const request = ++sequence.current
     choosing.current = true
     setPreparing(true)
-    setEvent(undefined)
-    setPhotoError(false)
-    setAdded([])
+
     try {
       const blob = await preparePhoto(await getPhoto())
       if (request !== sequence.current) return
       if (storageUrl.current) URL.revokeObjectURL(storageUrl.current)
       const url = URL.createObjectURL(blob)
       storageUrl.current = url
+      setEvent(undefined)
+      onResult()
       setPhoto({ blob, url })
     } catch {
       if (request === sequence.current) setPhotoError(true)
@@ -76,6 +73,7 @@ export function Scanner({ onAdd }: { onAdd: (food: Food) => void }) {
           startEngine(blob, true)
           return
         }
+        if (data.status === 'result') onResult(data, blob)
         setEvent(data)
         if (data.status === 'result' || data.status === 'error') stop()
       }
@@ -95,6 +93,7 @@ export function Scanner({ onAdd }: { onAdd: (food: Food) => void }) {
         <button type="button" aria-label={t('changePhoto')} className="icon-button photo-remove" disabled={busy || preparing} onClick={() => {
           if (storageUrl.current) URL.revokeObjectURL(storageUrl.current)
           storageUrl.current = undefined
+          onResult()
           setPhoto(undefined)
           setEvent(undefined)
           setPhotoError(false)
@@ -129,7 +128,7 @@ export function Scanner({ onAdd }: { onAdd: (food: Food) => void }) {
     </div>
     {preparing && <p role="status">{t('preparing')}</p>}
     {photoError && <p role="alert" className="error">{t('photoError')}</p>}
-    {photo && !busy && <button type="button" className="button primary" disabled={preparing} onClick={() => { if (!choosing.current) startEngine(photo.blob) }}><ScanLine size={18}/>{t('analyze')}</button>}
+    {photo && !busy && <button type="button" className="button primary" disabled={preparing || !ready} onClick={() => { if (!choosing.current) { onResult(); startEngine(photo.blob) } }}><ScanLine size={18}/>{t('analyze')}</button>}
     {busy && <div className="scan-status">
       <div role="status" aria-live="polite">
         <strong>{event.status === 'fallback' ? t('fallback') : t(event.status === 'loading' ? 'downloading' : 'analyzing') + ' · ' + (event.backend === 'webgpu' ? 'WebGPU' : 'WASM')}</strong>
@@ -139,22 +138,5 @@ export function Scanner({ onAdd }: { onAdd: (food: Food) => void }) {
       <button type="button" className="button secondary" onClick={() => { stop(); setEvent(undefined) }}>{t('cancel')}</button>
     </div>}
     {event?.status === 'error' && <p role="alert" className="error">{t(event.reason === 'memory' ? 'memoryError' : 'scanError')}</p>}
-    {event?.status === 'result' && <div className="scan-results" data-backend={event.backend} aria-live="polite">
-      <h2>{t('results')}</h2>
-      <p>{t(event.labels.length ? 'review' : 'noResults')}</p>
-      {event.labels.length > 0 && catalog.status === 'loading' && <p role="status">{t('loading')}</p>}
-      {event.labels.length > 0 && catalog.status === 'error' && <p role="alert" className="error">{t('catalogError')}</p>}
-      {catalog.status === 'ready' && event.labels.map(label => {
-        const matches = matchSuggestion(catalog.entries, label)
-        return <div className="suggestion" key={label}>
-          <strong lang="en">{label}</strong>
-          {!matches.length && <small>{t('optionMissing')}</small>}
-          {matches.map(food => <button type="button" key={food.id} className="button secondary" disabled={added.includes(food.id)} onClick={() => {
-            setAdded(previous => [...previous, food.id])
-            onAdd(food)
-          }}>{foodName(food, language)} <small>· {t(food.state)}</small></button>)}
-        </div>
-      })}
-    </div>}
   </section>
 }

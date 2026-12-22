@@ -1,16 +1,18 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useDeferredValue, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ExternalLink, Plus, Search, Trash2 } from 'lucide-react'
 import { saveMeal } from '../../database/diary'
 import { MacroValues } from '../../components/MacroValues'
 import { useCatalog } from '../../hooks/useCatalog'
 import { useLanguage } from '../../hooks/language'
-import { searchFoods } from '../../services/catalog'
+import { Scanner } from '../scanner/Scanner'
+import type { ScanEvent } from '../../ai/protocol'
+import { matchSuggestion, searchFoods } from '../../services/catalog'
 import { mealKinds, type Food, type Meal, type MealKind } from '../../types/nutrition'
 import { foodName, foodSource, maxGrams, sumNutrition, validGrams } from './nutrition'
 
-type DraftItem = { id: string; food: Food; grams: string }
-export function MealEditor({ date, meal, suggestion, onSave }: {
-  date: string; meal?: Meal; suggestion?: { food: Food; request: number }; onSave: (date: string) => void
+type DraftItem = { id: string; food: Food; grams: string; label?: string; options?: Food[] }
+export function MealEditor({ date, meal, scanner, onSave }: {
+  date: string; meal?: Meal; scanner: boolean; onSave: (date: string) => void
 }) {
   const { t, language } = useLanguage()
   const { state: catalog, retry } = useCatalog()
@@ -23,20 +25,35 @@ export function MealEditor({ date, meal, suggestion, onSave }: {
   })) ?? [])
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  const handled = useRef<number | undefined>(undefined)
+  const [scan, setScan] = useState<{ backend: string; missing: string[]; photo: Blob }>()
+  const [keepPhoto, setKeepPhoto] = useState(Boolean(meal?.photo))
+  const photo = scan?.photo ?? meal?.photo
   const draftId = useRef(meal?.id ?? crypto.randomUUID())
   const selectedItems = items.map(({ food, grams }) => ({ food, grams: Number(grams) }))
   const valid = selectedItems.length > 0 && selectedItems.every(item => validGrams(item.grams) && item.grams >= 0.01)
   const results = useMemo(() => catalog.status === 'ready' ? searchFoods(catalog.entries, search, search ? 8 : 4) : [], [catalog, search])
   const canAdd = items.length < 100
 
-  useEffect(() => {
-    if (!suggestion || suggestion.request === handled.current) return
-    handled.current = suggestion.request
-    const entry = { id: crypto.randomUUID(), food: suggestion.food, grams: '' }
-    // The event originates in the scanner and can arrive while this editor is already open.
-    setItems(current => current.some(item => item.food.id === entry.food.id) || current.length >= 100 ? current : [...current, entry])
-  }, [suggestion])
+  function receiveScan(result?: Extract<ScanEvent, { status: 'result' }>, blob?: Blob) {
+    const next: DraftItem[] = []
+    setKeepPhoto(false)
+    if (result && blob && catalog.status === 'ready') {
+      const missing: string[] = []
+      for (const label of result.labels) {
+        const options = matchSuggestion(catalog.entries, label)
+        const food = options[0]
+        if (!food) missing.push(label)
+        else if (!next.some(item => item.food.id === food.id)) {
+          next.push({ id: crypto.randomUUID(), label, options, food, grams: '' })
+        }
+      }
+      setScan({ backend: result.backend, missing, photo: blob })
+    } else setScan(undefined)
+    setItems(current => {
+      const manual = current.filter(item => !item.label)
+      return [...manual, ...next.filter(item => !manual.some(value => value.food.id === item.food.id))].slice(0, 100)
+    })
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -44,7 +61,9 @@ export function MealEditor({ date, meal, suggestion, onSave }: {
     setBusy(true)
     setFailed(false)
     try {
-      await saveMeal({ id: draftId.current, kind, date: when, items: selectedItems })
+      // WebKit can reject Blob writes in private IndexedDB sessions.
+      const jpeg = keepPhoto && photo instanceof Blob ? await photo.arrayBuffer() : meal?.photo
+      await saveMeal({ id: draftId.current, kind, date: when, items: selectedItems, photo: keepPhoto ? jpeg : undefined })
       onSave(when)
     } catch {
       setFailed(true)
@@ -52,14 +71,18 @@ export function MealEditor({ date, meal, suggestion, onSave }: {
     }
   }
 
-  return <form className="editor-layout" onSubmit={event => { void submit(event) }}>
-    <section className="panel panel-pad catalog-panel" aria-labelledby="search-title">
+  const mealFields = (
       <div className="form-row">
         <label>{t('mealType')}<select value={kind} onChange={event => setKind(event.target.value as MealKind)}>
           {mealKinds.map(value => <option key={value} value={value}>{t(value)}</option>)}
         </select></label>
         <label>{t('date')}<input type="date" required value={when} min="1900-01-01" max="9999-12-30" onChange={event => setWhen(event.target.value)} /></label>
       </div>
+  )
+
+  const catalogPanel = (
+    <section className="panel panel-pad catalog-panel" aria-labelledby="search-title">
+      {!scan && mealFields}
       <h2 id="search-title">{t('search')}</h2>
       <label className="search-field"><Search size={18} /><input type="search" aria-label={t('search')} placeholder={t('searchHint')} value={query} onChange={event => setQuery(event.target.value)} /></label>
       {catalog.status === 'loading' && <p role="status">{t('loading')}</p>}
@@ -80,15 +103,33 @@ export function MealEditor({ date, meal, suggestion, onSave }: {
         </ul>
       </>}
     </section>
-    <section className="panel panel-pad ingredients-panel">
-      <h2>{t('ingredients')}</h2>
+  )
+
+  return <form className="editor-layout" onSubmit={event => { void submit(event) }}>
+    {scanner && <Scanner ready={catalog.status === 'ready'} onResult={receiveScan}/>}
+    {!scan && catalogPanel}
+    <section className={'panel panel-pad ingredients-panel' + (scan ? ' scan-results' : '')} data-backend={scan?.backend}>
+      <h2>{t(scan ? 'results' : 'ingredients')}</h2>
+      {scan && <>
+        <p role="status">{t(items.length ? 'review' : 'noResults')}</p>
+        {scan.missing.map(label => <p key={label}><strong lang="en">{label}</strong> · {t('optionMissing')}</p>)}
+      </>}
       {!items.length && <p className="muted">{t('emptyIngredients')}</p>}
       <ul className="ingredients">
         {items.map(item => {
           const name = foodName(item.food, language)
           return <li key={item.id}>
             <div className="ingredient-name">
-              <strong>{name}</strong>
+              {item.options ? <>
+                <strong lang="en">{item.label}</strong>
+                <div className="preparations">
+                  {item.options.map(food => <button key={food.id} type="button" className="button secondary"
+                    aria-pressed={food.id === item.food.id}
+                    onClick={() => setItems(current => current.map(value => value.id === item.id ? { ...value, food } : value))}>
+                    {foodName(food, language)} · {t(food.state)}
+                  </button>)}
+                </div>
+              </> : <strong>{name}</strong>}
               <a href={foodSource(item.food)} target="_blank" rel="noreferrer">{t('source')} <ExternalLink size={12}/></a>
               {validGrams(Number(item.grams)) && <MacroValues values={sumNutrition([{ food: item.food, grams: Number(item.grams) }])} />}
             </div>
@@ -104,13 +145,19 @@ export function MealEditor({ date, meal, suggestion, onSave }: {
         })}
       </ul>
       {items.length > 0 && !valid && <p className="muted">{t('gramHelp')}</p>}
+      {scan && mealFields}
       <div className="editor-total">
         <h3>{t('totals')}</h3>
         <MacroValues values={sumNutrition(selectedItems)} />
         <p>{t('estimate')}</p>
       </div>
       {failed && <p className="error" role="alert">{t('genericError')}</p>}
+      {photo && <label className="save-photo">
+        <input type="checkbox" checked={keepPhoto} onChange={event => setKeepPhoto(event.target.checked)}/>
+        <span>{t('savePhoto')}<small>{t('photoLocal')}</small></span>
+      </label>}
       <button type="submit" className="button primary full" disabled={!valid || !when || busy}>{t(busy ? 'saving' : 'save')}</button>
     </section>
+    {scan && catalogPanel}
   </form>
 }

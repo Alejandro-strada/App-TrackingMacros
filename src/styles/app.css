@@ -219,9 +219,22 @@ progress { width: 100%; accent-color: var(--accent); }
 @keyframes scan { from { transform: translateY(18px); opacity: .5; } to { transform: translateY(clamp(200px, 40vw, 325px)); opacity: 1; } }
 .scan-results { width: 100%; border-top: 1px solid var(--line); padding-top: 14px; }
 .scan-results p { margin-block: 6px 12px; }
-.suggestion { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-block: 7px; }
-.suggestion strong { min-width: 6rem; }
-.suggestion small { color: var(--muted); }
+.scanner-panel, .scan-results, .editor-layout:has(.scan-results) .catalog-panel { grid-column: 1 / -1; }
+.scanner-panel { grid-template-columns: minmax(0, 1fr); }
+
+.preparations { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 5px; }
+.preparations .button { max-width: 100%; white-space: normal; padding: 7px 10px; font-size: .9rem; }
+.preparations [aria-pressed=true], .scan-results .ingredients input {
+  color: var(--accent); background: var(--accent-soft); border-color: var(--accent);
+}
+.scan-results .ingredients input { font-size: 1rem; font-weight: 700; }
+.save-photo { display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--accent); font-weight: 700; padding: 12px; border-radius: 10px; background: var(--accent-soft); margin-bottom: 12px; }
+.save-photo input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.save-photo small { display: block; color: var(--muted); font-weight: 450; }
+img.meal-icon { object-fit: cover; }
+@media (max-width: 540px) {
+  .scan-results .ingredient-name .macro-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .settings-actions { margin-block: 12px; }
 .settings-grid h2 { align-items: center; }
 .settings-grid h2 > svg { color: var(--accent); }

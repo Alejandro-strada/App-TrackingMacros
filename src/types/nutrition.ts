@@ -17,5 +17,6 @@ export type Meal = {
   date: string
   kind: MealKind
   items: Ingredient[]
+  photo?: ArrayBuffer
   updatedAt: number
 }

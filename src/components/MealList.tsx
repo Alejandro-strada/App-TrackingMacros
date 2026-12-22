@@ -1,10 +1,20 @@
 import { Coffee, Cookie, Moon, Pencil, Sun, Trash2, Utensils } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { db } from '../database/diary'
 import { foodName, sumNutrition } from '../features/nutrition/nutrition'
 import { useLanguage } from '../hooks/language'
 import type { Meal } from '../types/nutrition'
 import { fromDateKey } from '../utils/dates'
+
+function MealPhoto({ photo }: { photo: ArrayBuffer }) {
+  const image = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    const src = URL.createObjectURL(new Blob([photo], { type: 'image/jpeg' }))
+    if (image.current) image.current.src = src
+    return () => URL.revokeObjectURL(src)
+  }, [photo])
+  return <img className="meal-icon" ref={image} alt=""/>
+}
 
 const icons = { breakfast: Coffee, lunch: Sun, dinner: Moon, snack: Cookie }
 export function MealList({ meals, onEdit, showDate = false }: {
@@ -23,7 +33,7 @@ export function MealList({ meals, onEdit, showDate = false }: {
       {meals.map(meal => {
         const Icon = icons[meal.kind]
         return <li key={meal.id}>
-          <span className="meal-icon"><Icon size={19} /></span>
+          {meal.photo ? <MealPhoto photo={meal.photo}/> : <span className="meal-icon"><Icon size={19} /></span>}
           <div className="meal-detail">
             <strong>{t(meal.kind)}{showDate && <small>{new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(fromDateKey(meal.date))}</small>}</strong>
             <p>{meal.items.map(item => foodName(item.food, language)).join(' · ')}</p>

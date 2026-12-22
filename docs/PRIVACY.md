@@ -1,6 +1,6 @@
 # Privacy and security
 
-The scan works with an in-memory photo. The app checks size, media type and signature, decodes it locally and passes a resized JPEG blob to a dedicated worker. Canvas re-encoding removes original photo metadata. The worker sends model suggestions to the same browser tab and is then terminated. No photo is written to IndexedDB or Cache Storage.
+The scan works with an in-memory photo. The app checks size, media type and signature, decodes it locally and passes a resized JPEG blob to a dedicated worker. Canvas re-encoding removes original photo metadata. The worker sends model suggestions to the same browser tab and is then terminated. Only when Save photo is selected, the resized JPEG is stored in IndexedDB with the meal. It is excluded from backups and deleted with the meal.
 
 The initial inference makes static asset requests to Hugging Face and jsDelivr. These hosts can observe network metadata such as IP address. There are no tracking scripts, logins, API secrets, uploads, or server-side inference requests in the app. Selecting a USDA citation opens the source record.
 

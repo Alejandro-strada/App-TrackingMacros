@@ -142,3 +142,47 @@ test('runs real local worker inference, reuses offline model cache and registers
   await expect(page.locator('.daily-values strong')).toHaveText('107')
   expect(failures).toEqual([])
 })
+
+test('requires each photo portion and keeps the optional picture with the meal', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Worker = class extends EventTarget {
+      onmessage?: (event: MessageEvent) => void
+      postMessage() {
+        this.onmessage?.(new MessageEvent('message', { data: {
+          status: 'result', backend: 'wasm', labels: ['lettuce', 'carrots', 'chicken', 'other greens'],
+        } }))
+      }
+      terminate() {}
+    } as unknown as typeof Worker
+  })
+  await page.goto('/#scanner')
+  await page.getByLabel('Elegir foto').setInputFiles('tests/fixtures/banana.jpg')
+  await page.getByRole('button', { name: 'Identificar alimentos' }).click()
+  const panel = page.locator('.scan-results')
+  const grams = panel.getByRole('spinbutton')
+  await expect(grams).toHaveCount(3)
+  expect(await panel.locator('.preparations').evaluateAll(rows =>
+    rows.every(row => row.scrollWidth <= row.clientWidth + 1))).toBe(true)
+  const save = panel.getByRole('button', { name: 'Guardar comida' })
+  await grams.first().fill('45')
+  await panel.getByLabel(/Zanahoria · Peso/).fill('50')
+  await expect(save).toBeDisabled()
+  await grams.last().fill('0')
+  await expect(save).toBeDisabled()
+  await grams.last().fill('110')
+  await expect(save).toBeEnabled()
+  const photo = page.getByRole('checkbox', { name: /Guardar foto/ })
+  await expect(photo).not.toBeChecked()
+  await photo.check()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await save.click()
+  await expect(page.locator('.meal-detail')).toContainText('Zanahoria')
+  await page.reload()
+  await expect(page.locator('img.meal-icon')).toHaveJSProperty('naturalWidth', 640)
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
+  await expect(photo).toBeChecked()
+  await expect(page.getByLabel(/Zanahoria · Peso/)).toHaveValue('50')
+  await photo.uncheck()
+  await page.getByRole('button', { name: 'Guardar comida' }).click()
+  await expect(page.locator('span.meal-icon')).toBeVisible()
+})

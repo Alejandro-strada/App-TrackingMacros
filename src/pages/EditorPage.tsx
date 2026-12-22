@@ -1,16 +1,12 @@
 import { ArrowLeft } from 'lucide-react'
-import { useRef, useState } from 'react'
 import { useLanguage } from '../hooks/language'
-import type { Food, Meal } from '../types/nutrition'
+import type { Meal } from '../types/nutrition'
 import { MealEditor } from '../features/nutrition/MealEditor'
-import { Scanner } from '../features/scanner/Scanner'
 
 export default function EditorPage({ mode, date, meal, onSave, onBack }: {
   mode: 'scanner' | 'manual'; date: string; meal?: Meal; onSave: (date: string) => void; onBack: () => void
 }) {
   const { t } = useLanguage()
-  const [suggestion, setSuggestion] = useState<{ food: Food; request: number }>()
-  const requests = useRef(0)
   return <div className="page">
     <header className="page-heading">
       <div>
@@ -19,9 +15,6 @@ export default function EditorPage({ mode, date, meal, onSave, onBack }: {
         {mode === 'scanner' && <p>{t('scanDescription')}</p>}
       </div>
     </header>
-    {mode === 'scanner' && <Scanner onAdd={food => {
-      setSuggestion({ food, request: ++requests.current })
-    }}/>}
-    <MealEditor date={date} meal={meal} suggestion={suggestion} onSave={onSave}/>
+    <MealEditor date={date} meal={meal} scanner={mode === 'scanner'} onSave={onSave}/>
   </div>
 }
