@@ -19,5 +19,6 @@ Official documentation, primary papers, and asset records consulted 2026-12-19.
 ## Photographs and font
 
 - Test fixture `tests/fixtures/banana.jpg`: [Banana-Single.jpg by Evan-Amos](https://commons.wikimedia.org/wiki/File:Banana-Single.jpg), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+- Dashboard scanner artwork `public/images/scan-bowl.webp` was generated with OpenAI ImageGen and encoded as WebP.
 - In-app example `public/images/rice-and-beans.webp`: [Limón - Rice and Beans, AndSalx95](https://commons.wikimedia.org/wiki/File:Lim%C3%B3n_-_Rice_and_Beans.jpg), CC0. Resized and encoded as WebP.
 - DM Sans Variable is self-hosted from the locked Fontsource package under the SIL Open Font License.

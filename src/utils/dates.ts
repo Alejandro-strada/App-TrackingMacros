@@ -12,7 +12,10 @@ export function moveDay(key: string, days: number) {
 }
 export function daysBetween(first: string, last: string) {
   const days = []
-  for (let date = first; date <= last; date = moveDay(date, 1)) days.push(date)
+  for (let date = first; date <= last; date = moveDay(date, 1)) {
+    days.push(date)
+    if (date === last) break
+  }
   return days
 }
 export function dateRange(selected: string, period: 'day' | 'week' | 'month') {
@@ -23,7 +26,7 @@ export function dateRange(selected: string, period: 'day' | 'week' | 'month') {
   ] as const
   if (period === 'week') {
     const first = moveDay(selected, -((date.getDay() + 6) % 7))
-    return [first, moveDay(first, 6)] as const
+    return [first, first > '9999-12-25' ? '9999-12-31' : moveDay(first, 6)] as const
   }
   return [selected, selected] as const
 }

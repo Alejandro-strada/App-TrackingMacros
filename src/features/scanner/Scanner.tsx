@@ -88,7 +88,7 @@ export function Scanner({ onResult, ready }: {
   return <section className="panel panel-pad scanner-panel">
     <div className={'photo-stage' + (photo ? ' has-photo' : '')}>
       {photo ? <>
-        <img src={photo.url} alt={t('preview')} />
+        <img width="640" height="640" src={photo.url} alt={t('preview')} />
         {event?.status === 'running' && <span className="scan-line" aria-hidden="true" />}
         <button type="button" aria-label={t('changePhoto')} className="icon-button photo-remove" disabled={busy || preparing} onClick={() => {
           if (storageUrl.current) URL.revokeObjectURL(storageUrl.current)
@@ -105,14 +105,14 @@ export function Scanner({ onResult, ready }: {
     </div>
     <div className="scanner-actions">
       <label className="button secondary file-button"><ImagePlus size={17}/>{t('choosePhoto')}
-        <input aria-label={t('choosePhoto')} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || preparing} onChange={change => {
+        <input name="photo" aria-label={t('choosePhoto')} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || preparing} onChange={change => {
           const file = change.target.files?.[0]
           change.target.value = ''
           if (file) void choose(async () => file)
         }}/>
       </label>
       <label className="button secondary file-button"><Camera size={17}/>{t('camera')}
-        <input aria-label={t('camera')} type="file" accept="image/*" capture="environment" disabled={busy || preparing} onChange={change => {
+        <input name="camera" aria-label={t('camera')} type="file" accept="image/*" capture="environment" disabled={busy || preparing} onChange={change => {
           const file = change.target.files?.[0]
           change.target.value = ''
           if (file) void choose(async () => file)

@@ -1,17 +1,17 @@
+import { MealTrend } from '../../components/MealTrend'
 import { Download } from 'lucide-react'
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DatePicker } from '../../components/DatePicker'
 import { MealList } from '../../components/MealList'
 import { MacroValues } from '../../components/MacroValues'
-import { listMeals } from '../../database/diary'
+import { db, listMeals } from '../../database/diary'
 import { useLanguage } from '../../hooks/language'
 import type { Meal } from '../../types/nutrition'
 import { exportDiary } from '../../services/backup'
 import { dateRange, daysBetween, fromDateKey, moveDay } from '../../utils/dates'
 import { sumNutrition } from '../nutrition/nutrition'
 
-const TrendChart = lazy(() => import('../../components/TrendChart'))
 const periods = ['day', 'week', 'month'] as const
 
 export default function History({ date, onDate, onEdit }: { date: string; onDate: (date: string) => void; onEdit: (meal: Meal) => void }) {
@@ -20,7 +20,10 @@ export default function History({ date, onDate, onEdit }: { date: string; onDate
   const [period, setPeriod] = useState<typeof periods[number]>('week')
   const [first, last] = dateRange(date, period)
   const meals = useLiveQuery(() => listMeals(first, last), [first, last])
-  const count = new Set(meals?.map(meal => meal.date))
+  const [monthStart, monthEnd] = dateRange(date, 'month')
+  const loggedDays = useLiveQuery(() => db.meals.where('date')
+    .between(monthStart, monthEnd, true, true).uniqueKeys(), [monthStart, monthEnd])
+  const count = new Set(loggedDays)
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' })
   function saveFile(format: 'csv' | 'json') {
     setExportFailed(false)
@@ -28,7 +31,7 @@ export default function History({ date, onDate, onEdit }: { date: string; onDate
   }
   return <div className="page">
     <header className="page-heading"><h1>{t('history')}</h1><DatePicker date={date} onDate={onDate}/></header>
-    <div className="segmented period-toggle" aria-label={t('period')}>
+    <div role="group" className="segmented period-toggle" aria-label={t('period')}>
       {periods.map(option => <button key={option} type="button" aria-pressed={option === period} onClick={() => setPeriod(option)}>{t(option)}</button>)}
     </div>
     <div className="history-overview">
@@ -38,17 +41,16 @@ export default function History({ date, onDate, onEdit }: { date: string; onDate
           {Array.from({ length: 7 }, (_, index) => <span className="calendar-weekday" key={index} aria-hidden="true">
             {weekday.format(fromDateKey(moveDay('2026-01-05', index)))}
           </span>)}
-          {daysBetween(...dateRange(date, 'month')).map((key, index) => <button key={key} type="button" className={count.has(key) ? 'has-meal' : undefined}
-            style={index === 0 ? { gridRowStart: 2, gridColumnStart: ((fromDateKey(key).getDay() + 6) % 7) + 1 } : undefined}
+          {daysBetween(monthStart, monthEnd).map((key, index) => <button key={key} type="button" className={count.has(key) ? 'has-meal' : undefined}
+            style={index === 0 ? { gridColumnStart: ((fromDateKey(key).getDay() + 6) % 7) + 1 } : undefined}
+            disabled={key > '9999-12-30'}
             onClick={() => { setPeriod('day'); onDate(key) }} aria-pressed={key === date}
-            aria-label={new Intl.DateTimeFormat(locale, { dateStyle: 'full' }).format(fromDateKey(key))}>{Number(key.slice(-2))}</button>)}
+            aria-label={new Intl.DateTimeFormat(locale, { dateStyle: 'full' }).format(fromDateKey(key)) + (count.has(key) ? ', ' + t('loggedDay') : '')}>{Number(key.slice(-2))}</button>)}
         </div>
       </section>
       <section className="panel panel-pad trend-panel">
         <h2>{t('chart')}</h2>
-        <Suspense fallback={<p className="chart-placeholder" role="status">{t('loading')}</p>}>
-          <TrendChart meals={meals ?? []} first={first} last={last} />
-        </Suspense>
+        <MealTrend meals={meals} first={first} last={last} />
       </section>
     </div>
     <section className="panel panel-pad">

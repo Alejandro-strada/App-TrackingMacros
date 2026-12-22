@@ -108,6 +108,10 @@ export const strings = {
   storageError: ['El almacenamiento de este navegador no está disponible. Prueba con una ventana normal o revisa los permisos de almacenamiento.', 'Browser storage is unavailable. Try a standard window or check storage permissions.'],
   back: ['Volver', 'Back'],
   skip: ['Ir al contenido', 'Skip to content'],
+  loggedDay: ['Con comidas registradas', 'Meals logged'],
+  discard: ['¿Descartar los cambios de esta comida?', 'Discard changes to this meal?'],
+  invalidWeight: ['Usa entre 0.01 y 10,000 g.', 'Use 0.01 to 10,000 g.'],
+  trendHint: ['Registra una comida para ver cómo cambian tus calorías y macros.', 'Log a meal to see changes in calories and macros.'],
   emptyChart: ['Aún no hay comidas para este periodo.', 'There are no meals in this period yet.'],
   source: ['Referencia USDA', 'USDA reference'],
 } as const

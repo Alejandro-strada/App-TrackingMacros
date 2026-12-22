@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ExternalLink, Plus, Search, Trash2 } from 'lucide-react'
 import { saveMeal } from '../../database/diary'
 import { MacroValues } from '../../components/MacroValues'
@@ -33,6 +33,18 @@ export function MealEditor({ date, meal, scanner, onSave }: {
   const valid = selectedItems.length > 0 && selectedItems.every(item => validGrams(item.grams) && item.grams >= 0.01)
   const results = useMemo(() => catalog.status === 'ready' ? searchFoods(catalog.entries, search, search ? 8 : 4) : [], [catalog, search])
   const canAdd = items.length < 100
+  const dirty = kind !== (meal?.kind ?? 'lunch') || when !== (meal?.date ?? date)
+    || keepPhoto !== Boolean(meal?.photo) || items.length !== (meal?.items.length ?? 0)
+    || items.some((item, i) => item.food.id !== meal?.items[i]?.food.id || Number(item.grams) !== meal?.items[i]?.grams)
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
   function receiveScan(result?: Extract<ScanEvent, { status: 'result' }>, blob?: Blob) {
     const next: DraftItem[] = []
@@ -73,10 +85,10 @@ export function MealEditor({ date, meal, scanner, onSave }: {
 
   const mealFields = (
       <div className="form-row">
-        <label>{t('mealType')}<select value={kind} onChange={event => setKind(event.target.value as MealKind)}>
+        <label>{t('mealType')}<select name="mealType" value={kind} onChange={event => setKind(event.target.value as MealKind)}>
           {mealKinds.map(value => <option key={value} value={value}>{t(value)}</option>)}
         </select></label>
-        <label>{t('date')}<input type="date" required value={when} min="1900-01-01" max="9999-12-30" onChange={event => setWhen(event.target.value)} /></label>
+        <label>{t('date')}<input name="mealDate" type="date" required value={when} min="1900-01-01" max="9999-12-30" onChange={event => setWhen(event.target.value)} /></label>
       </div>
   )
 
@@ -84,7 +96,7 @@ export function MealEditor({ date, meal, scanner, onSave }: {
     <section className="panel panel-pad catalog-panel" aria-labelledby="search-title">
       {!scan && mealFields}
       <h2 id="search-title">{t('search')}</h2>
-      <label className="search-field"><Search size={18} /><input type="search" aria-label={t('search')} placeholder={t('searchHint')} value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <label className="search-field"><Search size={18} /><input name="food" type="search" onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} aria-label={t('search')} placeholder={t('searchHint')} value={query} onChange={event => setQuery(event.target.value)} /></label>
       {catalog.status === 'loading' && <p role="status">{t('loading')}</p>}
       {catalog.status === 'error' && <p role="alert" className="error">{t('catalogError')} <button type="button" className="link-button" onClick={retry}>{t('retry')}</button></p>}
       {catalog.status === 'ready' && <>
@@ -105,7 +117,7 @@ export function MealEditor({ date, meal, scanner, onSave }: {
     </section>
   )
 
-  return <form className="editor-layout" onSubmit={event => { void submit(event) }}>
+  return <form autoComplete="off" data-dirty={dirty} className="editor-layout" onSubmit={event => { void submit(event) }}>
     {scanner && <Scanner ready={catalog.status === 'ready'} onResult={receiveScan}/>}
     {!scan && catalogPanel}
     <section className={'panel panel-pad ingredients-panel' + (scan ? ' scan-results' : '')} data-backend={scan?.backend}>
@@ -118,6 +130,7 @@ export function MealEditor({ date, meal, scanner, onSave }: {
       <ul className="ingredients">
         {items.map(item => {
           const name = foodName(item.food, language)
+          const invalid = Boolean(item.grams) && (Number(item.grams) < 0.01 || !validGrams(Number(item.grams)))
           return <li key={item.id}>
             <div className="ingredient-name">
               {item.options ? <>
@@ -133,12 +146,15 @@ export function MealEditor({ date, meal, scanner, onSave }: {
               <a href={foodSource(item.food)} target="_blank" rel="noreferrer">{t('source')} <ExternalLink size={12}/></a>
               {validGrams(Number(item.grams)) && <MacroValues values={sumNutrition([{ food: item.food, grams: Number(item.grams) }])} />}
             </div>
-            <label>{t('grams')}<input type="number" inputMode="decimal" aria-label={name + ' · ' + t('grams')} value={item.grams}
+            <label>{t('grams')}<input name={'grams-' + item.id} aria-invalid={invalid}
+              aria-describedby={invalid ? item.id : undefined} type="number" inputMode="decimal" aria-label={name + ' · ' + t('grams')} value={item.grams}
               min="0.01" max={maxGrams} step="any" placeholder="g" required
               onChange={event => {
                 const grams = event.target.value
                 setItems(current => current.map(value => value.id === item.id ? { ...value, grams } : value))
-              }}/></label>
+              }}/>
+              {invalid && <span className="error" id={item.id}>{t('invalidWeight')}</span>}
+            </label>
             <button type="button" className="icon-button minimal delete" aria-label={t('remove') + ' ' + name}
               onClick={() => setItems(current => current.filter(value => value.id !== item.id))}><Trash2 size={16}/></button>
           </li>
@@ -153,7 +169,7 @@ export function MealEditor({ date, meal, scanner, onSave }: {
       </div>
       {failed && <p className="error" role="alert">{t('genericError')}</p>}
       {photo && <label className="save-photo">
-        <input type="checkbox" checked={keepPhoto} onChange={event => setKeepPhoto(event.target.checked)}/>
+        <input name="savePhoto" type="checkbox" checked={keepPhoto} onChange={event => setKeepPhoto(event.target.checked)}/>
         <span>{t('savePhoto')}<small>{t('photoLocal')}</small></span>
       </label>}
       <button type="submit" className="button primary full" disabled={!valid || !when || busy}>{t(busy ? 'saving' : 'save')}</button>

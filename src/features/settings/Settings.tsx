@@ -61,7 +61,7 @@ export default function Settings({ theme, onTheme, onLanguage, installed, instal
           <button type="button" className="button secondary" disabled={busy} onClick={() => { void perform(() => exportDiary('csv')) }}><Download size={17}/>{t('exportCsv')}</button>
           <button type="button" className="button secondary" disabled={busy} onClick={() => { void perform(() => exportDiary('json')) }}><Download size={17}/>{t('exportJson')}</button>
           <label className="button secondary file-button"><Upload size={17}/>{t('importJson')}
-            <input type="file" accept=".json,application/json" disabled={busy} aria-label={t('importJson')} onChange={event => {
+            <input name="backup" type="file" accept=".json,application/json" disabled={busy} aria-label={t('importJson')} onChange={event => {
               const file = event.target.files?.[0]
               event.target.value = ''
               if (file) void perform(async () => t('restored') + ' · ' + await restoreDiary(file))

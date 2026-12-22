@@ -17,7 +17,7 @@ export default function TrendChart({ meals, first, last }: { meals: Meal[]; firs
   const fmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })
   const displayDate = (date: string) => fmt.format(fromDateKey(date))
   return <>
-    <div className="segmented chart-toggle" aria-label={t('chart')}>
+    <div role="group" className="segmented chart-toggle" aria-label={t('chart')}>
       {nutrientKeys.map(key => <button type="button" key={key} aria-pressed={metric === key} onClick={() => setMetric(key)}>{t(key)}</button>)}
     </div>
     <div className="chart-wrap">
@@ -28,13 +28,12 @@ export default function TrendChart({ meals, first, last }: { meals: Meal[]; firs
           </linearGradient></defs>
           <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="4 4"/>
           <XAxis dataKey="date" tickFormatter={displayDate} tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={22} />
-          <YAxis width={42} tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} domain={[0, meals.length ? 'auto' : metric === 'kcal' ? 200 : 20]} />
-          <Tooltip labelFormatter={label => displayDate(String(label))} formatter={value => [new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(Number(value)), t(metric)]}
+          <YAxis width={42} tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} domain={[0, 'auto']} />
+          <Tooltip labelFormatter={label => displayDate(String(label))} itemStyle={{ color: 'var(--text)' }} formatter={value => [new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(Number(value)), t(metric)]}
             contentStyle={{ borderRadius: 10, background: 'var(--surface)', borderColor: 'var(--line)', color: 'var(--text)' }} labelStyle={{ color: 'var(--text)' }} />
           <Area type="monotone" dataKey={metric} stroke="var(--accent)" strokeWidth={2} fill={'url(#' + gradient + ')'} dot={days.length === 1} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
-      {!meals.length && <p className="chart-empty">{t('emptyChart')}</p>}
     </div>
   </>
 }

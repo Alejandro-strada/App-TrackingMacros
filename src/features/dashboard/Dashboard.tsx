@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { MealTrend } from '../../components/MealTrend'
 import { ArrowUpRight, Camera, Flame, Plus } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DatePicker } from '../../components/DatePicker'
@@ -10,7 +10,6 @@ import type { Meal } from '../../types/nutrition'
 import { fromDateKey, moveDay } from '../../utils/dates'
 import { sumNutrition } from '../nutrition/nutrition'
 
-const TrendChart = lazy(() => import('../../components/TrendChart'))
 export default function Dashboard({ date, onDate, onScan, onNew, onEdit }: {
   date: string; onDate: (date: string) => void; onScan: () => void; onNew: () => void; onEdit: (meal: Meal) => void
 }) {
@@ -41,7 +40,7 @@ export default function Dashboard({ date, onDate, onScan, onNew, onEdit }: {
         <MacroValues values={totals} compact />
       </section>
       <section className="scan-card" aria-labelledby="scan-invite">
-        <img src={import.meta.env.BASE_URL + 'images/rice-and-beans.webp'} alt="" width="850" height="478" />
+        <img fetchPriority="high" src={import.meta.env.BASE_URL + 'images/scan-bowl.webp'} alt="" width="1200" height="675" />
         <div className="scan-card-content">
           <span className="scan-card-icon"><Camera size={20}/></span>
           <h2 id="scan-invite">{t('scanPhoto')}</h2>
@@ -53,9 +52,7 @@ export default function Dashboard({ date, onDate, onScan, onNew, onEdit }: {
     <div className="dashboard-bottom">
       <section className="panel panel-pad trend-panel">
         <h2>{t('movement')}</h2>
-        <Suspense fallback={<p className="chart-placeholder" role="status">{t('loading')}</p>}>
-          <TrendChart meals={week ?? []} first={start} last={date} />
-        </Suspense>
+        <MealTrend meals={week} first={start} last={date} />
       </section>
       <section className="panel panel-pad diary-panel">
         <div className="section-heading">

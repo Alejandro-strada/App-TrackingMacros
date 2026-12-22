@@ -58,3 +58,8 @@ it('returns Monday-based weeks and leap-month ranges', () => {
   expect(dateRange('2026-12-19', 'week')).toEqual(['2026-12-14', '2026-12-20'])
   expect(daysBetween(...dateRange('2028-02-10', 'month'))).toHaveLength(29)
 })
+
+it('keeps the final calendar month and week within four-digit years', () => {
+  expect(daysBetween(...dateRange('9999-12-30', 'month'))).toHaveLength(31)
+  expect(daysBetween(...dateRange('9999-12-30', 'week')).at(-1)).toBe('9999-12-31')
+})

@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChartNoAxesColumnIncreasing, LayoutGrid, ScanLine, Settings2, ShieldCheck } from 'lucide-react'
 import { LanguageContext, useLanguage } from '../hooks/language'
 import { useInstall } from '../hooks/useInstall'
@@ -40,11 +40,24 @@ export default function App() {
   }, [language])
   useEffect(() => {
     document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',
+      getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim())
     writePref('theme', theme)
   }, [theme])
   return <LanguageContext.Provider value={language}>
     <Shell theme={theme} onTheme={setTheme} onLanguage={setLanguage}/>
   </LanguageContext.Provider>
+}
+
+// Mount inside Suspense so the next Tab reaches a control on the destination page.
+function RouteFocus({ pendingRef }: { pendingRef: { current: boolean } }) {
+  useEffect(() => {
+    if (!pendingRef.current) return
+    pendingRef.current = false
+    const main = document.getElementById('main-content')
+    if (main && !main.contains(document.activeElement)) main.focus({ preventScroll: true })
+  }, [pendingRef])
+  return null
 }
 
 function Shell({ theme, onTheme, onLanguage }: {
@@ -57,13 +70,26 @@ function Shell({ theme, onTheme, onLanguage }: {
   const [back, setBack] = useState<Page>('dashboard')
   const [notice, setNotice] = useState(false)
   const install = useInstall()
+  const focusPending = useRef(false)
+  const canLeave = useCallback(() => !document.querySelector('form[data-dirty="true"]')
+    || window.confirm(t('discard')), [t])
   useEffect(() => {
-    const update = () => { setRoute(initialRoute()); setNotice(false) }
+    const update = (event: HashChangeEvent) => {
+      if (initialRoute() !== route && !canLeave()) {
+        window.history.replaceState(null, '', event.oldURL)
+        return
+      }
+      focusPending.current = initialRoute() !== route
+      setRoute(initialRoute())
+      setNotice(false)
+    }
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
-  }, [])
-  function navigate(page: Route) {
+  }, [route, canLeave])
+  function navigate(page: Route, saved = false) {
+    if (page !== route && !saved && !canLeave()) return
     if (page !== 'manual') window.history.pushState(null, '', '#' + page)
+    focusPending.current = page !== route
     setRoute(page)
     setNotice(false)
     window.scrollTo({ top: 0 })
@@ -75,16 +101,20 @@ function Shell({ theme, onTheme, onLanguage }: {
   }
   function save(when: string) {
     setDate(when)
-    navigate(route === 'manual' ? back : 'dashboard')
+    navigate(route === 'manual' ? back : 'dashboard', true)
     setNotice(true)
   }
   const active = route === 'manual' ? back : route
   return <div className="app-shell">
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>{t('skip')}</a>
     <aside className="sidebar">
-      <a className="brand" href="#dashboard" onClick={event => { event.preventDefault(); navigate('dashboard') }}>
+      <a className="brand" href="#dashboard" onClick={event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        navigate('dashboard')
+      }}>
         <img src={import.meta.env.BASE_URL + 'icons/icon-192.png'} width="40" height="40" alt=""/>
-        <span>MacroLens <em>AI</em></span>
+        <span translate="no">MacroLens <em>AI</em></span>
       </a>
       <nav aria-label={t('mainNav')} className="main-nav">
         {(Object.keys(pages) as Page[]).map(page => {
@@ -103,6 +133,7 @@ function Shell({ theme, onTheme, onLanguage }: {
       {notice && <p className="save-notice success" role="status">{t('saved')}</p>}
       <PageGuard key={route} message={t('storageError')}>
         <Suspense fallback={<p className="route-loading" role="status">{t('loading')}</p>}>
+          <RouteFocus pendingRef={focusPending}/>
           {route === 'dashboard' && <Dashboard date={date} onDate={setDate} onScan={() => navigate('scanner')} onNew={() => edit()} onEdit={edit}/>}
           {route === 'history' && <History date={date} onDate={setDate} onEdit={edit}/>}
           {route === 'settings' && <Settings theme={theme} onTheme={onTheme} onLanguage={onLanguage} {...install}/>}

@@ -17,6 +17,6 @@ export default defineConfig({
   webServer: {
     command: 'npm run preview -- --host 127.0.0.1 --port ' + previewPort + ' --strictPort',
     url: baseURL,
-    reuseExistingServer: false,
+    reuseExistingServer: process.env.MACROLENS_REUSE_PREVIEW === '1',
   },
 })
